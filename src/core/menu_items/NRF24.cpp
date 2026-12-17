@@ -3,6 +3,7 @@
 #include "core/utils.h"
 #include "modules/NRF24/nrf_common.h"
 #include "modules/NRF24/nrf_jammer.h"
+#include "modules/NRF24/nrf_miboxer.h"
 #include "modules/NRF24/nrf_mousejack.h"
 #include "modules/NRF24/nrf_spectrum.h"
 
@@ -14,6 +15,17 @@ void NRF24Menu::optionsMenu() {
     options.push_back({"MouseJack", nrf_mousejack});
     #endif
     options.push_back({"NRF Jammer", nrf_jammer});
+    options.push_back({"MiBoxer", [this]() {
+        std::vector<Option> miboxerOpts = {
+            {"Capturer telecommande", miboxer_capture    },
+            {"Allumer",               miboxer_turn_on    },
+            {"Eteindre",              miboxer_turn_off   },
+            {"Rejouer capture",       miboxer_replay_last},
+            {"Telecommande sauvee",   miboxer_show_saved },
+            {"Back",                  [this]() { optionsMenu(); }}
+        };
+        loopOptions(miboxerOpts, MENU_TYPE_SUBMENU, "MiBoxer");
+    }});
 
     if (!bruceConfigPins.NRF24_presets.empty())
         options.push_back({"Config pins", [this]() { configMenu(); }});
