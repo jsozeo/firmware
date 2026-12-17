@@ -41,7 +41,8 @@ constexpr uint8_t V2_CMD_ON_OFF = 0x01;
 constexpr uint8_t V2_OFFSET_JUMP_START = 0x54;
 
 const char *CAPTURE_DIR = "/BruceNRF";
-const char *CAPTURE_FILE = "/BruceNRF/miboxer.json";
+const char *CAPTURE_FILE = "/BruceNRF/miboxer.mbx";
+const char *LEGACY_CAPTURE_FILE = "/BruceNRF/miboxer.json";
 
 const uint8_t V2_OFFSETS[8][4] = {
     {0x45, 0x1F, 0x14, 0x5C}, // request type
@@ -224,11 +225,11 @@ bool saveCapture(const Capture &cap) {
     return true;
 }
 
-bool loadCapture(Capture &cap) {
+bool loadCaptureFrom(const String &path, Capture &cap) {
     cap.valid = false;
     FS *fs;
-    if (!getFsStorage(fs) || !fs->exists(CAPTURE_FILE)) return false;
-    File file = fs->open(CAPTURE_FILE, FILE_READ);
+    if (!getFsStorage(fs) || !fs->exists(path)) return false;
+    File file = fs->open(path, FILE_READ);
     if (!file) return false;
 
     JsonDocument doc;
@@ -243,6 +244,10 @@ bool loadCapture(Capture &cap) {
     if (cap.frameLen != RADIO_CONFIGS[cap.config].packetLength) return false;
     cap.valid = true;
     return true;
+}
+
+bool loadCapture(Capture &cap) {
+    return loadCaptureFrom(CAPTURE_FILE, cap) || loadCaptureFrom(LEGACY_CAPTURE_FILE, cap);
 }
 
 void setupRadio(const MiBoxerRadioConfig &cfg) {
@@ -359,18 +364,12 @@ void showCaptureScreen(const Capture *cap, const String &status) {
 }
 
 void reportResult(bool ok, const String &success) {
-    if (ok) displaySuccess(success, true);
-    else displayError(lastError, true);
+    if (ok) displaySuccess(success);
+    else displayError(lastError);
+    delay(ok ? 700 : 1500);
 }
 
-} // namespace
-
-bool miboxer_send_status(bool on, int zone) {
-    Capture cap;
-    if (!loadCapture(cap)) {
-        lastError = "Aucune telecommande enregistree";
-        return false;
-    }
+bool sendStatus(const Capture &cap, bool on, int zone) {
     V2Info info;
     if (!decodeInfo(cap, info)) {
         lastError = "Type non gere, utilise Rejouer";
@@ -393,12 +392,7 @@ bool miboxer_send_status(bool on, int zone) {
     return true;
 }
 
-bool miboxer_send_replay() {
-    Capture cap;
-    if (!loadCapture(cap)) {
-        lastError = "Aucune telecommande enregistree";
-        return false;
-    }
+bool sendReplay(const Capture &cap) {
     if (!startRadio()) return false;
 
     V2Info info;
@@ -412,6 +406,51 @@ bool miboxer_send_replay() {
     }
     stopRadio();
     return true;
+}
+
+bool loadOrFail(const String &path, Capture &cap) {
+    const bool ok = path.length() ? loadCaptureFrom(path, cap) : loadCapture(cap);
+    if (!ok) lastError = "Aucune telecommande enregistree";
+    return ok;
+}
+
+} // namespace
+
+bool miboxer_send_status(bool on, int zone) {
+    Capture cap;
+    return loadOrFail("", cap) && sendStatus(cap, on, zone);
+}
+
+bool miboxer_send_replay() {
+    Capture cap;
+    return loadOrFail("", cap) && sendReplay(cap);
+}
+
+void miboxer_file_status(const String &path, bool on) {
+    Capture cap;
+    const bool ok = loadOrFail(path, cap) && sendStatus(cap, on, -1);
+    reportResult(ok, on ? "Commande ON envoyee" : "Commande OFF envoyee");
+}
+
+void miboxer_file_replay(const String &path) {
+    Capture cap;
+    reportResult(loadOrFail(path, cap) && sendReplay(cap), "Commande rejouee");
+}
+
+void miboxer_menu() {
+    int index = 0;
+    while (true) {
+        std::vector<Option> options = {
+            {"Capturer telecommande", miboxer_capture    },
+            {"Allumer",               miboxer_turn_on    },
+            {"Eteindre",              miboxer_turn_off   },
+            {"Rejouer capture",       miboxer_replay_last},
+            {"Telecommande sauvee",   miboxer_show_saved },
+            {"Back",                  []() {}            },
+        };
+        index = loopOptions(options, MENU_TYPE_SUBMENU, "MiBoxer", index);
+        if (index < 0 || index == (int)options.size() - 1) return;
+    }
 }
 
 String miboxer_last_error() { return lastError; }

@@ -16,15 +16,8 @@ void NRF24Menu::optionsMenu() {
     #endif
     options.push_back({"NRF Jammer", nrf_jammer});
     options.push_back({"MiBoxer", [this]() {
-        std::vector<Option> miboxerOpts = {
-            {"Capturer telecommande", miboxer_capture    },
-            {"Allumer",               miboxer_turn_on    },
-            {"Eteindre",              miboxer_turn_off   },
-            {"Rejouer capture",       miboxer_replay_last},
-            {"Telecommande sauvee",   miboxer_show_saved },
-            {"Back",                  [this]() { optionsMenu(); }}
-        };
-        loopOptions(miboxerOpts, MENU_TYPE_SUBMENU, "MiBoxer");
+        miboxer_menu();
+        optionsMenu();
     }});
 
     if (!bruceConfigPins.NRF24_presets.empty())

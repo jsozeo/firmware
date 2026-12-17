@@ -6,6 +6,7 @@
 #include "modules/gps/wdgwars.h"
 #include "modules/gps/wigle.h"
 #include "modules/ir/TV-B-Gone.h"
+#include "modules/NRF24/nrf_miboxer.h"
 #include "modules/ir/custom_ir.h"
 #include "modules/others/audio.h"
 #if defined(HAS_SPEAKER)
@@ -763,6 +764,20 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
 
                                                      if (readSubFile(&fs, filepath, data)) txSubFile(data);
                                                  }});
+            if (filepath.endsWith(".mbx")) {
+                options.insert(options.begin(), {"MiBoxer Rejouer", [&]() {
+                                                     delay(200);
+                                                     miboxer_file_replay(filepath);
+                                                 }});
+                options.insert(options.begin(), {"MiBoxer OFF", [&]() {
+                                                     delay(200);
+                                                     miboxer_file_status(filepath, false);
+                                                 }});
+                options.insert(options.begin(), {"MiBoxer ON", [&]() {
+                                                     delay(200);
+                                                     miboxer_file_status(filepath, true);
+                                                 }});
+            }
             if (filepath.endsWith(".csv")) {
                 options.insert(options.begin(), {"Wigle Upload", [&]() {
                                                      delay(200);
