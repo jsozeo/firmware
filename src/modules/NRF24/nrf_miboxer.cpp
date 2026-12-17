@@ -363,10 +363,21 @@ void showCaptureScreen(const Capture *cap, const String &status) {
     if (status.length()) padprintln(status);
 }
 
+void clearStickyKeys() {
+    SelPress = false;
+    EscPress = false;
+    AnyKeyPress = false;
+    NextPress = false;
+    PrevPress = false;
+}
+
 void reportResult(bool ok, const String &success) {
-    if (ok) displaySuccess(success);
-    else displayError(lastError);
+    // Never wait for a key here: SelPress would otherwise stay latched and kick
+    // the user out of the MiBoxer menu (or all the way back to the app grid).
+    if (ok) displaySuccess(success, false);
+    else displayError(lastError, false);
     delay(ok ? 700 : 1500);
+    clearStickyKeys();
 }
 
 bool sendStatus(const Capture &cap, bool on, int zone) {
@@ -473,8 +484,10 @@ void miboxer_capture() {
     uint8_t configIndex = 0;
     while (!check(EscPress)) {
         if (last.valid && check(SelPress)) {
-            if (saveCapture(last)) displaySuccess("Telecommande enregistree", true);
-            else displayError("Echec ecriture fichier", true);
+            if (saveCapture(last)) displaySuccess("Telecommande enregistree", false);
+            else displayError("Echec ecriture fichier", false);
+            delay(700);
+            clearStickyKeys();
             showCaptureScreen(&last, "");
         }
 
@@ -521,4 +534,5 @@ void miboxer_show_saved() {
     padprintln("Fichier: " + String(CAPTURE_FILE));
     delay(300);
     while (!check(AnyKeyPress)) vTaskDelay(pdMS_TO_TICKS(10));
+    clearStickyKeys();
 }
